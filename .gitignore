@@ -1,0 +1,7 @@
+﻿.env
+bets_log.csv
+league_config.json
+__pycache__/
+*.pyc
+.venv/
+venv/

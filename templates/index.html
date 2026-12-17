@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SharpEdge Pro • {{ active_league_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #020617; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .glass-bar { background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(14px); }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-enter { animation: fadeSlideUp 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top Sticky Glass Command Bar -->
+  <header class="sticky top-0 z-40 glass-bar border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand + League Selector -->
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20">
+            SE
+          </div>
+          <span class="font-extrabold tracking-tight text-lg text-white hidden sm:inline">SharpEdge<span class="text-emerald-400">Pro</span></span>
+        </div>
+
+        <div class="h-5 w-px bg-slate-800 hidden sm:block"></div>
+
+        <select
+          id="league-select"
+          onchange="switchLeague(this.value)"
+          class="bg-slate-900/90 border border-slate-700/80 hover:border-emerald-500/70 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition cursor-pointer"
+        >
+          <optgroup label="England Football Pyramid">
+            <option value="epl" {% if active_league == 'epl' %}selected{% endif %}>Premier League (E0)</option>
+            <option value="efl_champ" {% if active_league == 'efl_champ' %}selected{% endif %}>EFL Championship (E1)</option>
+            <option value="efl_l1" {% if active_league == 'efl_l1' %}selected{% endif %}>EFL League One (E2)</option>
+            <option value="efl_l2" {% if active_league == 'efl_l2' %}selected{% endif %}>EFL League Two (E3)</option>
+            <option value="eng_nl" {% if active_league == 'eng_nl' %}selected{% endif %}>National League (EC)</option>
+          </optgroup>
+          <optgroup label="European Top Flights">
+            <option value="laliga" {% if active_league == 'laliga' %}selected{% endif %}>La Liga (SP1)</option>
+            <option value="seriea" {% if active_league == 'seriea' %}selected{% endif %}>Serie A (I1)</option>
+            <option value="bundesliga" {% if active_league == 'bundesliga' %}selected{% endif %}>Bundesliga (D1)</option>
+            <option value="ucl" {% if active_league == 'ucl' %}selected{% endif %}>UEFA Champions League</option>
+          </optgroup>
+        </select>
+
+        {% if is_optimized %}
+        <span class="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-full">
+          ⚡ Tuned {{ half_life }}d • +{{ min_ev }}%
+        </span>
+        {% endif %}
+      </div>
+
+      <!-- Right KPIs & Action Buttons -->
+      <div class="flex items-center gap-2">
+        <div class="hidden xl:flex items-center gap-3 bg-slate-900/90 border border-slate-800 px-3.5 py-1.5 rounded-lg text-xs">
+          <div>
+            <span class="text-slate-400">Bankroll</span>
+            <strong id="top-bankroll" class="font-mono text-white ml-1.5">KES {{ "{:,.0f}".format(bankroll + tracker_stats.net_profit) }}</strong>
+          </div>
+          <div class="h-3.5 w-px bg-slate-800"></div>
+          <div>
+            <span class="text-slate-400">Credits</span>
+            <strong class="font-mono text-emerald-400 ml-1">{{ scan.credits }}</strong>
+          </div>
+        </div>
+
+        <button onclick="scanAllLeagues()" id="scan-all-btn" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow-md shadow-emerald-500/15 transition active:scale-95">
+          Scan All Leagues
+        </button>
+
+        <button onclick="runOptimizer()" id="opt-btn" class="bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/30 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition active:scale-95">
+          Optimize
+        </button>
+
+        <button onclick="runBacktest()" id="bt-btn" class="bg-slate-900 hover:bg-slate-800 text-indigo-300 border border-indigo-500/30 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition active:scale-95 hidden sm:inline-block">
+          Backtest
+        </button>
+
+        <a href="/?league={{ active_league }}&refresh=1" title="Force Fresh Odds Pull" class="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 p-2 rounded-lg transition" aria-label="Refresh">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-7">
+
+    <!-- Subheader Context Strip & Dedicated Parlay Action Bar -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-900/50 border border-slate-800/80 rounded-2xl px-4 py-3">
+      <div class="text-xs text-slate-400">
+        Model: <span class="text-slate-200 font-medium">{{ model.source }}</span> •
+        <span class="font-mono text-slate-300">{{ model.match_count }}</span> matches (3-Pass Opp-Adj + Red-Card Filter) •
+        Decay <span class="font-mono text-slate-300">{{ half_life }}d</span> • Min Edge <span class="font-mono text-emerald-400">+{{ min_ev }}%</span>
+      </div>
+
+      <!-- Parlay Buttons for Different Leagues & All Matches -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="generateAutoParlay('cross_league', this)" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold px-3 py-1.5 rounded-lg transition active:scale-95">
+          ⚡ Cross-League Parlay (1/League)
+        </button>
+        <button onclick="generateAutoParlay('all', this)" class="bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 text-xs font-bold px-3 py-1.5 rounded-lg transition active:scale-95">
+          🔥 All-Matches Parlay (Top +EV)
+        </button>
+        <button onclick="openCustomParlay()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition active:scale-95">
+          🎟️ Custom Slip (<span id="custom-slip-count" class="font-mono text-emerald-400">0</span>)
+        </button>
+      </div>
+    </div>
+
+    <!-- ESPN Live Scoreboard Strip -->
+    {% if espn_scores %}
+    <section>
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          ESPN Live &amp; Recent Scoreboard ({{ active_league_name }})
+        </span>
+        <span class="text-[11px] text-slate-500">Real-Time Match States</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        {% for ev in espn_scores[:10] %}
+        <div class="bg-slate-900/75 border {% if ev.state == 'in' %}border-emerald-500/50 shadow-sm shadow-emerald-500/10{% else %}border-slate-800/90{% endif %} rounded-xl px-3 py-2.5 text-xs transition hover:border-slate-700">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-[11px] font-semibold {% if ev.state == 'in' %}text-emerald-400{% elif ev.state == 'post' %}text-slate-400{% else %}text-indigo-400{% endif %}">
+              {% if ev.state == 'in' %}● LIVE {{ ev.detail }}{% else %}{{ ev.detail }}{% endif %}
+            </span>
+          </div>
+          <div class="flex justify-between items-center text-slate-200 font-medium">
+            <span class="truncate pr-2">{{ ev.home }}</span>
+            <span class="font-mono font-bold text-white">{% if ev.state != 'pre' %}{{ ev.home_score }}{% else %}-{% endif %}</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-200 font-medium mt-1">
+            <span class="truncate pr-2">{{ ev.away }}</span>
+            <span class="font-mono font-bold text-white">{% if ev.state != 'pre' %}{{ ev.away_score }}{% else %}-{% endif %}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Multi-League Consolidated +EV & Parlay Board -->
+    <section id="scan-all-panel" class="hidden animate-enter bg-slate-900/90 border border-emerald-500/40 rounded-2xl p-5 shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400">
+            Multi-League +EV Edge Scanner &amp; Uncorrelated 2-Leg Parlays
+          </h2>
+          <p id="scan-all-sub" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="document.getElementById('scan-all-panel').classList.add('hidden')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg transition">
+          Close ✕
+        </button>
+      </div>
+      <div id="scan-all-body" class="overflow-x-auto mb-5"></div>
+      <div id="parlay-section" class="hidden pt-4 border-t border-slate-800">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-3">
+          Top Uncorrelated +EV 2-Leg Parlays (1 Pick per Match)
+        </h3>
+        <div id="parlay-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- Optimizer Results Panel -->
+    <section id="opt-panel" class="hidden animate-enter bg-slate-900/90 border border-amber-500/40 rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="opt-title" class="text-sm font-bold uppercase tracking-wider text-amber-400">
+          Grid-Search Parameter Optimizer
+        </h2>
+        <a href="/?league={{ active_league }}" class="text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3.5 py-1.5 rounded-lg transition">
+          Apply &amp; Reload
+        </a>
+      </div>
+      <div id="opt-body" class="overflow-x-auto"></div>
+    </section>
+
+    <!-- Backtest Panel -->
+    <section id="bt-panel" class="hidden animate-enter bg-slate-900/90 border border-indigo-500/40 rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="bt-title" class="text-sm font-bold uppercase tracking-wider text-indigo-400">
+          Walk-Forward Historical Backtest (KES 100 Flat Stake vs. Pinnacle Closing Odds)
+        </h2>
+        <button onclick="document.getElementById('bt-panel').classList.add('hidden')" class="text-xs text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div id="bt-stats" class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center"></div>
+    </section>
+
+    <!-- Custom Matchup Simulator -->
+    <section class="bg-slate-900/60 border border-slate-800/90 rounded-2xl p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-200">Custom Matchup Simulator</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Price any two {{ active_league_name }} teams (Projected xG, Projected Corners, 1X2, DNB, Totals &amp; BTTS)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="sim-home" class="bg-slate-950 border border-slate-700 text-xs sm:text-sm px-3 py-2 rounded-lg focus:border-emerald-500 focus:outline-none">
+            {% for t in team_list %}
+            <option value="{{ t }}" {% if loop.index == 1 %}selected{% endif %}>{{ t }} (H)</option>
+            {% endfor %}
+          </select>
+          <span class="text-slate-500 text-xs font-bold">VS</span>
+          <select id="sim-away" class="bg-slate-950 border border-slate-700 text-xs sm:text-sm px-3 py-2 rounded-lg focus:border-emerald-500 focus:outline-none">
+            {% for t in team_list %}
+            <option value="{{ t }}" {% if loop.index == 2 %}selected{% endif %}>{{ t }} (A)</option>
+            {% endfor %}
+          </select>
+          <button onclick="simulateCustom()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg transition active:scale-95">
+            Price Match
+          </button>
+        </div>
+      </div>
+      <div id="sim-result" class="hidden mt-4 pt-4 border-t border-slate-800/80 animate-enter"></div>
+    </section>
+
+    <!-- Alerts -->
+    {% if scan.error %}
+    <div class="bg-amber-950/60 border border-amber-500/40 text-amber-200 px-4 py-3.5 rounded-xl text-sm">
+      <strong>Setup Notice:</strong> {{ scan.error }}
+    </div>
+    {% elif scan.info_note %}
+    <div class="bg-indigo-950/50 border border-indigo-500/30 text-indigo-200 px-4 py-3.5 rounded-xl text-sm">
+      <strong>League Note:</strong> {{ scan.info_note }}
+    </div>
+    {% endif %}
+
+    <!-- Upcoming Fixtures & +EV Scanner -->
+    <section>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg sm:text-xl font-bold text-white">{{ active_league_name }} Live Market Edges</h2>
+          <span class="text-xs font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+            {{ value_count }} +EV Fixture{{ 's' if value_count != 1 else '' }}
+          </span>
+        </div>
+
+        <!-- Instant Filter & Search -->
+        <div class="flex items-center gap-2">
+          <input
+            id="fixture-search"
+            type="text"
+            oninput="filterFixtures()"
+            placeholder="Filter team..."
+            class="bg-slate-900 border border-slate-800 focus:border-emerald-500 text-xs px-3 py-1.5 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none w-36 sm:w-44"
+          />
+          <button
+            id="ev-only-toggle"
+            onclick="toggleEvOnly()"
+            data-active="false"
+            class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+          >
+            +EV Only
+          </button>
+        </div>
+      </div>
+
+      <div id="fixtures-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {% for m in scan.matches %}
+        {% set ns = namespace(has_val=false) %}
+        {% for row in m.markets %}{% if row.is_value %}{% set ns.has_val = true %}{% endif %}{% endfor %}
+
+        <div
+          class="fixture-card bg-slate-900/85 border {% if ns.has_val %}border-emerald-500/35 shadow-lg shadow-emerald-950/20{% else %}border-slate-800/90{% endif %} rounded-2xl p-5 transition hover:border-slate-700"
+          data-teams="{{ (m.home ~ ' ' ~ m.away)|lower }}"
+          data-has-ev="{{ 'true' if ns.has_val else 'false' }}"
+        >
+          <div class="flex justify-between items-start gap-3 mb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium text-slate-400">{{ m.kickoff }}</span>
+                {% if m.arb_pct > 0 %}
+                <span class="text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded">
+                  ARB +{{ m.arb_pct }}%
+                </span>
+                {% endif %}
+              </div>
+              <h3 class="text-lg font-bold text-white mt-0.5 tracking-tight">
+                {{ m.home }} <span class="text-slate-500 font-normal text-sm mx-1">vs</span> {{ m.away }}
+              </h3>
+              {% if m.fatigue_note %}
+              <span class="inline-block mt-1.5 text-[11px] font-medium bg-rose-950/70 text-rose-300 border border-rose-500/30 px-2.5 py-0.5 rounded-md">
+                ⚡ Fatigue: {{ m.fatigue_note }}
+              </span>
+              {% endif %}
+            </div>
+
+            <div class="text-right shrink-0 space-y-1">
+              <div class="flex items-center justify-end gap-1.5">
+                <span class="inline-block text-xs bg-slate-800/90 border border-slate-700/70 text-slate-200 px-2 py-0.5 rounded-md">
+                  xG <strong class="font-mono text-white">{{ m.proj_xg }}</strong>
+                </span>
+                <span class="inline-block text-xs bg-slate-800/90 border border-slate-700/70 text-slate-300 px-2 py-0.5 rounded-md">
+                  Cor <strong class="font-mono text-indigo-300">{{ m.proj_corners }}</strong>
+                </span>
+              </div>
+              <div class="text-[11px] font-mono text-slate-400">{{ m.top_3_scores }}</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-800">
+                <tr>
+                  <th class="py-2">Market</th>
+                  <th class="py-2">Prob</th>
+                  <th class="py-2">Fair / Pin</th>
+                  <th class="py-2">Best Bookie</th>
+                  <th class="py-2">EV</th>
+                  <th class="py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                {% for row in m.markets %}
+                <tr class="{% if row.is_value %}bg-emerald-500/[0.06]{% elif row.steam_warning %}bg-amber-500/[0.05]{% endif %} hover:bg-slate-800/30 transition">
+                  <td class="py-2.5 font-semibold text-slate-200">{{ row.market }}</td>
+                  <td class="py-2.5 font-mono text-slate-300">{{ row.model_prob }}%</td>
+                  <td class="py-2.5 font-mono text-xs">
+                    <strong class="text-slate-200">{{ "%.2f"|format(row.fair_odds) }}</strong>
+                    {% if row.pin_odds %}<span class="block text-[11px] text-indigo-400">Pin {{ "%.2f"|format(row.pin_odds) }}</span>{% endif %}
+                  </td>
+                  <td class="py-2.5">
+                    <span class="font-mono font-bold text-white">{{ "%.2f"|format(row.best_odds) }}</span>
+                    <span class="text-[11px] text-slate-400 block">{{ row.bookmaker }}</span>
+                  </td>
+                  <td class="py-2.5 font-mono font-bold {% if row.is_value %}text-emerald-400{% elif row.steam_warning %}text-amber-400{% else %}text-slate-600{% endif %}">
+                    {{ "%+.1f"|format(row.ev_pct) }}%
+                  </td>
+                  <td class="py-2.5 text-right whitespace-nowrap">
+                    {% if row.steam_warning %}
+                    <span title="Pinnacle disagrees strongly—possible unannounced injury" class="text-[11px] font-semibold text-amber-400 bg-amber-950/60 border border-amber-500/30 px-2 py-1 rounded-md">
+                      ⚠️ Steam
+                    </span>
+                    {% elif row.is_value %}
+                    <div class="inline-flex items-center gap-1">
+                      <button
+                        onclick="toggleCustomLeg(this, '{{ active_league_name }}', '{{ m.home }} vs {{ m.away }}', '{{ row.market }}', '{{ row.bookmaker }}', {{ row.best_odds }}, {{ row.model_prob }}, {{ row.ev_pct }})"
+                        title="Add/Remove from Custom Parlay Slip"
+                        class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold px-2 py-1.5 rounded-lg transition active:scale-95">
+                        +Parlay
+                      </button>
+                      <button
+                        onclick="getAiBrief(this, '{{ active_league_name }}', '{{ m.home }} vs {{ m.away }}', '{{ m.proj_xg }}', '{{ m.proj_corners }}', '{{ m.fatigue_note or '' }}', '{{ row.market }}', {{ row.model_prob }}, {{ row.fair_odds }}, '{{ row.pin_odds or '' }}', {{ row.best_odds }}, '{{ row.bookmaker }}', {{ row.ev_pct }}, {{ row.stake }})"
+                        title="Gemini AI Match Briefing"
+                        class="bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold px-2 py-1.5 rounded-lg transition active:scale-95">
+                        AI
+                      </button>
+                      <button
+                        onclick="logBet(this, '{{ active_league_name }}', '{{ m.home }} vs {{ m.away }}', '{{ row.market }}', '{{ row.bookmaker }}', {{ row.best_odds }}, '{{ row.pin_odds or '' }}', {{ row.model_prob }}, {{ row.ev_pct }}, {{ row.stake }})"
+                        title="Quarter-Kelly Recommended Stake"
+                        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-sm transition active:scale-95">
+                        KES {{ "%.0f"|format(row.stake) }}
+                      </button>
+                    </div>
+                    {% else %}
+                    <span class="text-xs text-slate-600">Pass</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% else %}
+        <div class="col-span-2 bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-sm">
+          No upcoming {{ active_league_name }} fixtures currently listed on the live odds feed.
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Live Profit & Performance Ledger -->
+    <section>
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-4 gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="text-lg sm:text-xl font-bold text-white">Bet Ledger &amp; Risk Metrics</h2>
+          <button onclick="autoSettleESPN(this)" class="bg-slate-900 hover:bg-slate-800 text-indigo-300 border border-indigo-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg transition active:scale-95">
+            Auto-Settle via ESPN
+          </button>
+          <button onclick="runAiAudit(this)" class="bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg transition active:scale-95">
+            ✨ AI Portfolio Audit
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2 text-xs">
+          <div class="bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
+            Net P&amp;L:
+            <strong id="stat-net-profit" class="ml-1 font-mono text-sm {% if tracker_stats.net_profit > 0 %}text-emerald-400{% elif tracker_stats.net_profit < 0 %}text-rose-400{% else %}text-slate-300{% endif %}">
+              KES {{ "%+.2f"|format(tracker_stats.net_profit) }}
+            </strong>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
+            ROI:
+            <strong id="stat-roi" class="ml-1 font-mono text-sm {% if tracker_stats.roi > 0 %}text-emerald-400{% elif tracker_stats.roi < 0 %}text-rose-400{% else %}text-slate-300{% endif %}">
+              {{ "%+.1f"|format(tracker_stats.roi) }}%
+            </strong>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
+            Live CLV:
+            <strong id="stat-clv" class="ml-1 font-mono text-sm text-indigo-400">
+              {{ "%+.2f"|format(tracker_stats.avg_clv) }}%
+            </strong>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
+            Max DD:
+            <strong id="stat-dd" class="ml-1 font-mono text-sm text-rose-400">
+              KES {{ "%.0f"|format(tracker_stats.max_dd_kes) }} ({{ tracker_stats.max_dd_pct }}%)
+            </strong>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
+            Win %: <strong id="stat-win-rate" class="ml-1 font-mono text-sm text-white">{{ tracker_stats.win_rate }}%</strong>
+            <span id="stat-counts" class="text-slate-500 ml-1">({{ tracker_stats.settled_count }}/{{ tracker_stats.pending_count }}p)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm text-left">
+          <thead class="bg-slate-950/60 text-[11px] text-slate-400 uppercase tracking-wider border-b border-slate-800">
+            <tr>
+              <th class="px-4 py-3">Time</th>
+              <th class="px-4 py-3">League</th>
+              <th class="px-4 py-3">Match</th>
+              <th class="px-4 py-3">Pick</th>
+              <th class="px-4 py-3">Bookie</th>
+              <th class="px-4 py-3">Odds</th>
+              <th class="px-4 py-3">EV</th>
+              <th class="px-4 py-3">Stake</th>
+              <th class="px-4 py-3">P&amp;L</th>
+              <th class="px-4 py-3 text-right">Settle</th>
+            </tr>
+          </thead>
+          <tbody id="bets-tbody" class="divide-y divide-slate-800/70">
+            {% for b in logged_bets %}
+            {% set p_val = b.Profit|float %}
+            <tr id="bet-row-{{ b.ID }}" class="{% if b.Result == 'WON' %}bg-emerald-950/20{% elif b.Result == 'LOST' %}bg-rose-950/20{% endif %} transition">
+              <td class="px-4 py-3 font-mono text-slate-400 text-xs whitespace-nowrap">{{ b.Timestamp }}</td>
+              <td class="px-4 py-3 text-xs font-semibold text-indigo-300">{{ b.League }}</td>
+              <td class="px-4 py-3 font-medium text-slate-200">{{ b.Match }}</td>
+              <td class="px-4 py-3 text-emerald-400 font-semibold">{{ b.Pick }}</td>
+              <td class="px-4 py-3 text-slate-300">{{ b.Bookmaker }}</td>
+              <td class="px-4 py-3 font-mono font-bold text-white">{{ b.Odds }}</td>
+              <td class="px-4 py-3 font-mono text-emerald-400">{{ b.EV_Pct }}</td>
+              <td class="px-4 py-3 font-mono font-semibold text-slate-200">KES {{ b.Stake }}</td>
+              <td id="bet-pnl-{{ b.ID }}" class="px-4 py-3 font-mono font-bold {% if p_val > 0 %}text-emerald-400{% elif p_val < 0 %}text-rose-400{% else %}text-slate-400{% endif %}">
+                {% if b.Result == 'PENDING' %}—{% else %}KES {{ "%+.2f"|format(p_val) }}{% endif %}
+              </td>
+              <td id="bet-actions-{{ b.ID }}" class="px-4 py-3 text-right whitespace-nowrap">
+                {% if b.Result == 'PENDING' %}
+                <div class="inline-flex gap-1.5">
+                  <button onclick="settleBet('{{ b.ID }}', 'WON')" class="bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1 rounded-md transition">Won</button>
+                  <button onclick="settleBet('{{ b.ID }}', 'LOST')" class="bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold px-2.5 py-1 rounded-md transition">Lost</button>
+                  <button onclick="settleBet('{{ b.ID }}', 'VOID')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold px-2 py-1 rounded-md transition">Void</button>
+                </div>
+                {% else %}
+                <span class="text-xs font-bold px-2.5 py-1 rounded-md
+                  {% if b.Result == 'WON' %}bg-emerald-500/20 text-emerald-400
+                  {% elif b.Result == 'LOST' %}bg-rose-500/20 text-rose-400
+                  {% else %}bg-slate-800 text-slate-400{% endif %}">
+                  {{ b.Result }}
+                </span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr id="empty-bets-row">
+              <td colspan="10" class="px-4 py-8 text-center text-slate-500 text-sm">No bets logged yet. Click a KES stake button on any +EV edge above.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Parlay Slip Drawer -->
+  <div id="parlay-backdrop" onclick="closeParlayDrawer()" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs"></div>
+  <aside id="parlay-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Uncorrelated Accumulator Engine</span>
+        <h3 id="parlay-drawer-title" class="text-base font-bold text-white mt-0.5">Parlay Slip</h3>
+      </div>
+      <button onclick="closeParlayDrawer()" class="text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-xs font-semibold">✕</button>
+    </div>
+
+    <div id="parlay-drawer-body" class="p-6 overflow-y-auto flex-1 space-y-3 text-xs"></div>
+
+    <div id="parlay-drawer-footer" class="hidden p-5 border-t border-slate-800 bg-slate-950/70 space-y-3">
+      <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+        <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+          <span class="text-slate-400 block text-[11px]">Combined Odds</span>
+          <strong id="p-slip-odds" class="text-amber-300 text-sm">--</strong>
+        </div>
+        <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+          <span class="text-slate-400 block text-[11px]">Joint Win Prob</span>
+          <strong id="p-slip-prob" class="text-white text-sm">--%</strong>
+        </div>
+        <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+          <span class="text-slate-400 block text-[11px]">Parlay EV</span>
+          <strong id="p-slip-ev" class="text-emerald-400 text-sm">--%</strong>
+        </div>
+        <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+          <span class="text-slate-400 block text-[11px]">1/8 Kelly Stake</span>
+          <strong id="p-slip-stake" class="text-indigo-300 text-sm">KES --</strong>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="clearCustomParlay()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold py-2.5 rounded-xl transition">Clear</button>
+        <button onclick="logActiveParlay()" class="flex-[2] bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold py-2.5 rounded-xl transition">
+          Log Parlay (<span id="p-slip-payout">KES --</span> Payout)
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Slide-Over AI Analyst Drawer -->
+  <div id="ai-drawer-backdrop" onclick="closeAiDrawer()" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs transition-opacity"></div>
+  <aside id="ai-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Gemini AI Quantitative Analyst</span>
+        <h3 id="ai-drawer-title" class="text-base font-bold text-white mt-0.5">Match Briefing</h3>
+      </div>
+      <button onclick="closeAiDrawer()" class="text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-xs font-semibold">✕</button>
+    </div>
+    <div id="ai-drawer-body" class="p-6 overflow-y-auto flex-1 text-sm text-slate-200 leading-relaxed whitespace-pre-line"></div>
+  </aside>
+
+  <!-- Floating Toast Container -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const ACTIVE_LEAGUE = "{{ active_league }}";
+    const STARTING_BANKROLL = {{ bankroll }};
+    let CUSTOM_PARLAY_LEGS = [];
+    let ACTIVE_PARLAY_TICKET = null;
+
+    function showToast(msg, type = "emerald") {
+      const box = document.getElementById("toast-box");
+      const el = document.createElement("div");
+      const colorCls = type === "rose"
+        ? "bg-rose-950/95 border-rose-500/50 text-rose-100"
+        : "bg-slate-900/95 border-emerald-500/50 text-emerald-100";
+      el.className = `animate-enter border ${colorCls} px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'rose' ? 'bg-rose-400' : 'bg-emerald-400'}"></span><span>${msg}</span>`;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s";
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function openParlayDrawer() {
+      document.getElementById("parlay-backdrop").classList.remove("hidden");
+      document.getElementById("parlay-drawer").classList.remove("translate-x-full");
+    }
+
+    function closeParlayDrawer() {
+      document.getElementById("parlay-backdrop").classList.add("hidden");
+      document.getElementById("parlay-drawer").classList.add("translate-x-full");
+    }
+
+    function toggleCustomLeg(btn, league_name, match, market, bookmaker, best_odds, model_prob, ev_pct) {
+      const idx = CUSTOM_PARLAY_LEGS.findIndex(x => x.match === match);
+      if (idx >= 0) {
+        CUSTOM_PARLAY_LEGS.splice(idx, 1);
+        btn.textContent = "+Parlay";
+        btn.classList.remove("bg-emerald-500/20", "text-emerald-300", "border-emerald-500/40");
+        showToast(`Removed ${match} from slip`, "rose");
+      } else {
+        CUSTOM_PARLAY_LEGS.push({ league_name, match, market, bookmaker, best_odds, model_prob, ev_pct });
+        btn.textContent = "✓ Slip";
+        btn.classList.add("bg-emerald-500/20", "text-emerald-300", "border-emerald-500/40");
+        showToast(`Added ${match} (${market}) to slip`);
+      }
+      document.getElementById("custom-slip-count").textContent = CUSTOM_PARLAY_LEGS.length;
+    }
+
+    function clearCustomParlay() {
+      CUSTOM_PARLAY_LEGS = [];
+      document.getElementById("custom-slip-count").textContent = "0";
+      closeParlayDrawer();
+    }
+
+    async function generateAutoParlay(mode, btn) {
+      const orig = btn.textContent;
+      btn.textContent = "Building...";
+      btn.disabled = true;
+
+      const res = await fetch("/api/parlay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, max_legs: 4 })
+      });
+      const ticket = await res.json();
+      renderParlayTicket(ticket, mode === "cross_league" ? "⚡ Cross-League Parlay (1/League)" : "🔥 All-Matches Parlay (Top +EV)");
+
+      btn.textContent = orig;
+      btn.disabled = false;
+    }
+
+    async function openCustomParlay() {
+      if (CUSTOM_PARLAY_LEGS.length < 2) {
+        showToast("Click '+Parlay' on at least 2 fixtures first.", "rose");
+        return;
+      }
+      const res = await fetch("/api/parlay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "custom", legs: CUSTOM_PARLAY_LEGS })
+      });
+      const ticket = await res.json();
+      renderParlayTicket(ticket, "🎟️ Custom Multi-Leg Parlay");
+    }
+
+    function renderParlayTicket(ticket, title) {
+      ACTIVE_PARLAY_TICKET = ticket;
+      document.getElementById("parlay-drawer-title").textContent = title;
+      const body = document.getElementById("parlay-drawer-body");
+      const footer = document.getElementById("parlay-drawer-footer");
+
+      if (ticket.error) {
+        body.innerHTML = `<div class="bg-rose-950/60 border border-rose-500/40 text-rose-200 p-4 rounded-xl">${ticket.error}</div>`;
+        footer.classList.add("hidden");
+      } else {
+        body.innerHTML = ticket.legs.map((leg, idx) => `
+          <div class="bg-slate-950 border border-slate-800 border-l-2 border-l-emerald-400 rounded-xl p-3.5">
+            <div class="flex justify-between items-center text-[11px] text-slate-400 mb-1">
+              <span class="font-semibold text-indigo-300">${idx + 1}. ${leg.league_name}</span>
+              <span class="font-mono text-emerald-400">+${Number(leg.ev_pct).toFixed(1)}% EV</span>
+            </div>
+            <div class="font-bold text-white text-sm">${leg.match}</div>
+            <div class="flex justify-between items-center mt-1 text-slate-300">
+              <span>Pick: <strong class="text-emerald-400">${leg.market}</strong></span>
+              <span class="font-mono font-bold text-white">@ ${Number(leg.best_odds).toFixed(2)} <span class="text-slate-500 font-normal">(${leg.bookmaker})</span></span>
+            </div>
+          </div>
+        `).join("");
+
+        document.getElementById("p-slip-odds").textContent = `${ticket.combined_odds.toFixed(2)}x`;
+        document.getElementById("p-slip-prob").textContent = `${ticket.joint_prob_pct}%`;
+        document.getElementById("p-slip-ev").textContent = `${ticket.parlay_ev_pct >= 0 ? '+' : ''}${ticket.parlay_ev_pct}%`;
+        document.getElementById("p-slip-stake").textContent = `KES ${ticket.recommended_stake.toFixed(0)}`;
+        document.getElementById("p-slip-payout").textContent = `KES ${ticket.potential_payout.toFixed(0)}`;
+        footer.classList.remove("hidden");
+      }
+      openParlayDrawer();
+    }
+
+    async function logActiveParlay() {
+      if (!ACTIVE_PARLAY_TICKET || ACTIVE_PARLAY_TICKET.error) return;
+      const t = ACTIVE_PARLAY_TICKET;
+      const dummyBtn = document.createElement("button");
+      await logBet(
+        dummyBtn,
+        t.mode === "cross_league" ? "Cross-League Parlay" : "All-Matches Parlay",
+        t.title,
+        `${t.leg_count}-Leg Parlay`,
+        "Multi-Book",
+        t.combined_odds,
+        "",
+        t.joint_prob_pct,
+        t.parlay_ev_pct,
+        t.recommended_stake
+      );
+      closeParlayDrawer();
+    }
+
+    function openAiDrawer(title, contentHtml) {
+      document.getElementById("ai-drawer-title").textContent = title;
+      document.getElementById("ai-drawer-body").innerHTML = contentHtml;
+      document.getElementById("ai-drawer-backdrop").classList.remove("hidden");
+      document.getElementById("ai-drawer").classList.remove("translate-x-full");
+    }
+
+    function closeAiDrawer() {
+      document.getElementById("ai-drawer-backdrop").classList.add("hidden");
+      document.getElementById("ai-drawer").classList.add("translate-x-full");
+    }
+
+    function switchLeague(leagueKey) {
+      window.location.href = `/?league=${leagueKey}`;
+    }
+
+    function filterFixtures() {
+      const q = document.getElementById("fixture-search").value.toLowerCase().trim();
+      const evOnly = document.getElementById("ev-only-toggle").dataset.active === "true";
+      document.querySelectorAll(".fixture-card").forEach(card => {
+        const matchTeams = !q || card.dataset.teams.includes(q);
+        const matchEv = !evOnly || card.dataset.hasEv === "true";
+        card.style.display = (matchTeams && matchEv) ? "" : "none";
+      });
+    }
+
+    function toggleEvOnly() {
+      const btn = document.getElementById("ev-only-toggle");
+      const nextState = btn.dataset.active !== "true";
+      btn.dataset.active = String(nextState);
+      if (nextState) {
+        btn.classList.add("bg-emerald-500/20", "text-emerald-300", "border-emerald-500/40");
+      } else {
+        btn.classList.remove("bg-emerald-500/20", "text-emerald-300", "border-emerald-500/40");
+      }
+      filterFixtures();
+    }
+
+    function updateTrackerStatsDOM(stats) {
+      if (!stats) return;
+      const bankrollVal = Math.round(STARTING_BANKROLL + stats.net_profit).toLocaleString();
+      const topBr = document.getElementById("top-bankroll");
+      if (topBr) topBr.textContent = `KES ${bankrollVal}`;
+
+      const npEl = document.getElementById("stat-net-profit");
+      npEl.textContent = `KES ${stats.net_profit >= 0 ? '+' : ''}${stats.net_profit.toFixed(2)}`;
+      npEl.className = `ml-1 font-mono text-sm ${stats.net_profit > 0 ? 'text-emerald-400' : stats.net_profit < 0 ? 'text-rose-400' : 'text-slate-300'}`;
+
+      const roiEl = document.getElementById("stat-roi");
+      roiEl.textContent = `${stats.roi >= 0 ? '+' : ''}${stats.roi.toFixed(1)}%`;
+      roiEl.className = `ml-1 font-mono text-sm ${stats.roi > 0 ? 'text-emerald-400' : stats.roi < 0 ? 'text-rose-400' : 'text-slate-300'}`;
+
+      document.getElementById("stat-clv").textContent = `${stats.avg_clv >= 0 ? '+' : ''}${stats.avg_clv.toFixed(2)}%`;
+      document.getElementById("stat-dd").textContent = `KES ${Math.round(stats.max_dd_kes)} (${stats.max_dd_pct}%)`;
+      document.getElementById("stat-win-rate").textContent = `${stats.win_rate}%`;
+      document.getElementById("stat-counts").textContent = `(${stats.settled_count}/${stats.pending_count}p)`;
+    }
+
+    async function getAiBrief(btn, league, match, proj_xg, proj_corners, fatigue_note, market, model_prob, fair_odds, pin_odds, best_odds, bookmaker, ev_pct, kelly_stake) {
+      openAiDrawer(`${match} • ${market}`, `<div class="flex items-center gap-2 text-slate-400"><span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>Analyzing 3-pass xG, corners &amp; Pinnacle line...</div>`);
+
+      const form = new FormData();
+      form.append("league", league);
+      form.append("match", match);
+      form.append("proj_xg", proj_xg);
+      form.append("proj_corners", proj_corners);
+      form.append("fatigue_note", fatigue_note);
+      form.append("market", market);
+      form.append("model_prob", model_prob);
+      form.append("fair_odds", fair_odds);
+      form.append("pin_odds", pin_odds);
+      form.append("best_odds", best_odds);
+      form.append("bookmaker", bookmaker);
+      form.append("ev_pct", ev_pct);
+      form.append("kelly_stake", kelly_stake);
+
+      const res = await fetch("/api/ai-brief", { method: "POST", body: form });
+      const data = await res.json();
+      openAiDrawer(`${match} • ${market} (+${ev_pct}% EV)`, data.brief);
+    }
+
+    async function runAiAudit(btn) {
+      openAiDrawer("Portfolio Risk & Drawdown Audit", `<div class="flex items-center gap-2 text-slate-400"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>Auditing bets_log.csv ledger...</div>`);
+      const res = await fetch("/api/ai-audit");
+      const data = await res.json();
+      openAiDrawer("Portfolio Risk & Drawdown Audit", data.audit);
+    }
+
+    async function autoSettleESPN(btn) {
+      const orig = btn.textContent;
+      btn.textContent = "Checking ESPN...";
+      btn.disabled = true;
+      const res = await fetch("/api/auto-settle", { method: "POST" });
+      const data = await res.json();
+      showToast(data.message, data.settled > 0 ? "emerald" : "rose");
+      if (data.settled > 0) {
+        setTimeout(() => location.reload(), 650);
+      } else {
+        btn.textContent = orig;
+        btn.disabled = false;
+      }
+    }
+
+    async function logBet(btn, league, match, pick, bookmaker, odds, closing_odds, model_prob, ev_pct, stake) {
+      btn.disabled = true;
+      const form = new FormData();
+      form.append("league", league);
+      form.append("match", match);
+      form.append("pick", pick);
+      form.append("bookmaker", bookmaker);
+      form.append("odds", odds);
+      form.append("closing_odds", closing_odds || "");
+      form.append("model_prob", model_prob);
+      form.append("ev_pct", ev_pct);
+      form.append("stake", stake);
+
+      const res = await fetch("/log-bet", { method: "POST", body: form });
+      if (res.ok) {
+        const data = await res.json();
+        btn.textContent = "Logged ✓";
+        btn.className = "bg-slate-800 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-1.5 rounded-lg";
+        showToast(`Logged ${match} (${pick} @ ${Number(odds).toFixed(2)})`);
+        updateTrackerStatsDOM(data.stats);
+
+        const emptyRow = document.getElementById("empty-bets-row");
+        if (emptyRow) emptyRow.remove();
+
+        const b = data.bet;
+        const tbody = document.getElementById("bets-tbody");
+        const tr = document.createElement("tr");
+        tr.id = `bet-row-${b.ID}`;
+        tr.className = "animate-enter bg-emerald-500/[0.04]";
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-mono text-slate-400 text-xs whitespace-nowrap">${b.Timestamp}</td>
+          <td class="px-4 py-3 text-xs font-semibold text-indigo-300">${b.League}</td>
+          <td class="px-4 py-3 font-medium text-slate-200">${b.Match}</td>
+          <td class="px-4 py-3 text-emerald-400 font-semibold">${b.Pick}</td>
+          <td class="px-4 py-3 text-slate-300">${b.Bookmaker}</td>
+          <td class="px-4 py-3 font-mono font-bold text-white">${b.Odds}</td>
+          <td class="px-4 py-3 font-mono text-emerald-400">${b.EV_Pct}</td>
+          <td class="px-4 py-3 font-mono font-semibold text-slate-200">KES ${b.Stake}</td>
+          <td id="bet-pnl-${b.ID}" class="px-4 py-3 font-mono font-bold text-slate-400">—</td>
+          <td id="bet-actions-${b.ID}" class="px-4 py-3 text-right whitespace-nowrap">
+            <div class="inline-flex gap-1.5">
+              <button onclick="settleBet('${b.ID}', 'WON')" class="bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1 rounded-md transition">Won</button>
+              <button onclick="settleBet('${b.ID}', 'LOST')" class="bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold px-2.5 py-1 rounded-md transition">Lost</button>
+              <button onclick="settleBet('${b.ID}', 'VOID')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold px-2 py-1 rounded-md transition">Void</button>
+            </div>
+          </td>
+        `;
+        tbody.prepend(tr);
+      } else {
+        btn.disabled = false;
+      }
+    }
+
+    async function settleBet(betId, outcome) {
+      const form = new FormData();
+      form.append("bet_id", betId);
+      form.append("outcome", outcome);
+
+      const res = await fetch("/settle-bet", { method: "POST", body: form });
+      if (res.ok) {
+        const data = await res.json();
+        updateTrackerStatsDOM(data.stats);
+        const row = document.getElementById(`bet-row-${betId}`);
+        const pnlCell = document.getElementById(`bet-pnl-${betId}`);
+        const actCell = document.getElementById(`bet-actions-${betId}`);
+        const pVal = parseFloat(data.bet.Profit);
+
+        if (row) {
+          row.className = outcome === "WON" ? "bg-emerald-950/20" : outcome === "LOST" ? "bg-rose-950/20" : "";
+        }
+        if (pnlCell) {
+          pnlCell.textContent = `KES ${pVal >= 0 ? '+' : ''}${pVal.toFixed(2)}`;
+          pnlCell.className = `px-4 py-3 font-mono font-bold ${pVal > 0 ? 'text-emerald-400' : pVal < 0 ? 'text-rose-400' : 'text-slate-400'}`;
+        }
+        if (actCell) {
+          const badgeCls = outcome === "WON"
+            ? "bg-emerald-500/20 text-emerald-400"
+            : outcome === "LOST"
+            ? "bg-rose-500/20 text-rose-400"
+            : "bg-slate-800 text-slate-400";
+          actCell.innerHTML = `<span class="text-xs font-bold px-2.5 py-1 rounded-md ${badgeCls}">${outcome}</span>`;
+        }
+        showToast(`Bet settled as ${outcome}`, outcome === "LOST" ? "rose" : "emerald");
+      }
+    }
+
+    async function scanAllLeagues() {
+      const btn = document.getElementById("scan-all-btn");
+      const panel = document.getElementById("scan-all-panel");
+      const body = document.getElementById("scan-all-body");
+      const sub = document.getElementById("scan-all-sub");
+      const parlaySec = document.getElementById("parlay-section");
+      const parlayGrid = document.getElementById("parlay-grid");
+      const orig = btn.textContent;
+      btn.textContent = "Scanning...";
+      btn.disabled = true;
+
+      const res = await fetch("/api/scan-all");
+      const data = await res.json();
+      panel.classList.remove("hidden");
+
+      if (data.error) {
+        body.innerHTML = `<div class="text-amber-300 text-sm">${data.error}</div>`;
+        parlaySec.classList.add("hidden");
+      } else {
+        sub.textContent = `Scanned ${data.leagues_scanned} leagues in parallel • ${data.picks.length} +EV singles & ${data.parlays_2leg.length} +EV parlays • Credits left: ${data.credits}`;
+        if (!data.picks.length) {
+          body.innerHTML = `<div class="text-slate-400 text-sm py-4 text-center">No +EV bets passed all Pinnacle &amp; odds guardrails right now.</div>`;
+          parlaySec.classList.add("hidden");
+        } else {
+          const rows = data.picks.map(p => `
+            <tr class="border-b border-slate-800/80 hover:bg-emerald-500/[0.05] transition">
+              <td class="py-2.5 px-3 text-xs font-semibold text-indigo-300 whitespace-nowrap">${p.league_name}</td>
+              <td class="py-2.5 px-3 text-xs text-slate-400 whitespace-nowrap">${p.kickoff}</td>
+              <td class="py-2.5 px-3 font-medium text-white">
+                ${p.match}
+                <span class="block text-[11px] font-mono text-slate-400">xG ${p.proj_xg} • Cor ${p.proj_corners}${p.fatigue_note ? ' • ⚡ ' + p.fatigue_note : ''}</span>
+              </td>
+              <td class="py-2.5 px-3 font-bold text-emerald-400">${p.market}</td>
+              <td class="py-2.5 px-3 font-mono text-xs text-slate-300">${p.model_prob}% <span class="text-slate-500">(Fair ${p.fair_odds.toFixed(2)})</span></td>
+              <td class="py-2.5 px-3">
+                <span class="font-mono font-bold text-white">${p.best_odds.toFixed(2)}</span>
+                <span class="block text-[11px] text-slate-400">${p.bookmaker}</span>
+              </td>
+              <td class="py-2.5 px-3 font-mono font-bold text-emerald-400">+${p.ev_pct.toFixed(1)}%</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                <button
+                  onclick="getAiBrief(this, '${p.league_name}', '${p.match}', '${p.proj_xg}', '${p.proj_corners}', '${p.fatigue_note || ''}', '${p.market}', ${p.model_prob}, ${p.fair_odds}, '${p.pin_odds || ''}', ${p.best_odds}, '${p.bookmaker}', ${p.ev_pct}, ${p.stake})"
+                  class="bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold px-2 py-1.5 rounded-lg transition mr-1">
+                  AI
+                </button>
+                <button
+                  onclick="logBet(this, '${p.league_name}', '${p.match}', '${p.market}', '${p.bookmaker}', ${p.best_odds}, '${p.pin_odds || ''}', ${p.model_prob}, ${p.ev_pct}, ${p.stake})"
+                  class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                  KES ${p.stake.toFixed(0)}
+                </button>
+              </td>
+            </tr>
+          `).join("");
+
+          body.innerHTML = `
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="text-[11px] text-slate-400 border-b border-slate-800 uppercase tracking-wider">
+                <tr>
+                  <th class="py-2 px-3">League</th>
+                  <th class="py-2 px-3">Kickoff (EAT)</th>
+                  <th class="py-2 px-3">Match</th>
+                  <th class="py-2 px-3">Pick</th>
+                  <th class="py-2 px-3">Prob / Fair</th>
+                  <th class="py-2 px-3">Best Bookie</th>
+                  <th class="py-2 px-3">Edge</th>
+                  <th class="py-2 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          `;
+
+          if (data.parlays_2leg && data.parlays_2leg.length) {
+            parlaySec.classList.remove("hidden");
+            parlayGrid.innerHTML = data.parlays_2leg.map(pl => `
+              <div class="bg-slate-950/90 border border-indigo-500/30 rounded-xl p-3.5 text-xs flex flex-col justify-between">
+                <div>
+                  <div class="flex justify-between items-center mb-1.5">
+                    <span class="font-bold text-indigo-400">2-Leg +EV Parlay</span>
+                    <span class="font-mono font-bold text-emerald-400">+${pl.ev_pct}% EV</span>
+                  </div>
+                  <ul class="space-y-1 text-slate-200 mb-3">
+                    ${pl.legs.map(l => `<li>• ${l}</li>`).join("")}
+                  </ul>
+                </div>
+                <div class="flex justify-between items-center pt-2 border-t border-slate-800/80">
+                  <span class="text-slate-400 font-mono">Odds <strong class="text-white">${pl.combined_odds.toFixed(2)}</strong> (${pl.combined_prob}%)</span>
+                  <button
+                    onclick="logBet(this, 'Multi-League Parlay', '${pl.title}', '2-Leg Parlay', 'Multi-Book', ${pl.combined_odds}, '', ${pl.combined_prob}, ${pl.ev_pct}, ${pl.suggested_stake})"
+                    class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-2.5 py-1 rounded-lg transition">
+                    Log KES ${pl.suggested_stake.toFixed(0)}
+                  </button>
+                </div>
+              </div>
+            `).join("");
+          } else {
+            parlaySec.classList.add("hidden");
+          }
+        }
+      }
+      btn.textContent = orig;
+      btn.disabled = false;
+    }
+
+    async function runOptimizer() {
+      const btn = document.getElementById("opt-btn");
+      const panel = document.getElementById("opt-panel");
+      const body = document.getElementById("opt-body");
+      const orig = btn.textContent;
+      btn.textContent = "Optimizing...";
+      btn.disabled = true;
+
+      const res = await fetch(`/api/optimize?league=${ACTIVE_LEAGUE}`, { method: "POST" });
+      const data = await res.json();
+      panel.classList.remove("hidden");
+
+      if (data.error) {
+        body.innerHTML = `<div class="text-amber-300 text-sm">${data.error}</div>`;
+      } else {
+        document.getElementById("opt-title").textContent =
+          `Grid-Search Optimizer: ${data.league_name} — Winner Saved (${data.best.half_life_days}d Decay, +${data.best.min_ev_pct}% Min EV)`;
+        let rowsHtml = data.top_5.map((r, idx) => `
+          <tr class="${idx === 0 ? 'bg-amber-500/10 font-semibold text-white' : 'text-slate-300'} border-b border-slate-800">
+            <td class="py-2 px-3">${idx === 0 ? '🏆 #' + (idx+1) : '#' + (idx+1)}</td>
+            <td class="py-2 px-3 font-mono">${r.half_life_days}d</td>
+            <td class="py-2 px-3 font-mono">+${r.min_ev_pct}%</td>
+            <td class="py-2 px-3 font-mono">${r.bets}</td>
+            <td class="py-2 px-3 font-mono">${r.win_rate}%</td>
+            <td class="py-2 px-3 font-mono ${r.net_kes >= 0 ? 'text-emerald-400' : 'text-rose-400'}">KES ${r.net_kes >= 0 ? '+' : ''}${r.net_kes}</td>
+            <td class="py-2 px-3 font-mono ${r.roi_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${r.roi_pct >= 0 ? '+' : ''}${r.roi_pct}%</td>
+            <td class="py-2 px-3 font-mono text-indigo-400">${r.avg_clv_pct >= 0 ? '+' : ''}${r.avg_clv_pct}%</td>
+          </tr>
+        `).join("");
+
+        body.innerHTML = `
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-slate-800 uppercase">
+              <tr>
+                <th class="py-2 px-3">Rank</th>
+                <th class="py-2 px-3">Half-Life</th>
+                <th class="py-2 px-3">Min EV</th>
+                <th class="py-2 px-3">Bets</th>
+                <th class="py-2 px-3">Win %</th>
+                <th class="py-2 px-3">Net KES</th>
+                <th class="py-2 px-3">ROI %</th>
+                <th class="py-2 px-3">Avg CLV</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+        showToast(`Saved tuned parameters for ${data.league_name}`);
+      }
+      btn.textContent = orig;
+      btn.disabled = false;
+    }
+
+    async function simulateCustom() {
+      const home = document.getElementById("sim-home").value;
+      const away = document.getElementById("sim-away").value;
+      const box = document.getElementById("sim-result");
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="text-xs text-slate-400">Simulating ${home} vs ${away}...</span>`;
+
+      const res = await fetch(`/api/simulate?league=${ACTIVE_LEAGUE}&home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}`);
+      const d = await res.json();
+      if (d.error) {
+        box.innerHTML = `<span class="text-xs text-rose-400">${d.error}</span>`;
+        return;
+      }
+
+      const m = d.markets;
+      box.innerHTML = `
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl">
+            <div class="text-slate-400">Projected xG &amp; Corners</div>
+            <div class="text-base font-mono font-bold text-white mt-0.5">xG ${d.proj_xg}</div>
+            <div class="text-xs font-mono text-indigo-300 mt-0.5">Corners: ${d.proj_corners}</div>
+            <div class="text-slate-500 font-mono mt-1">Top: ${d.top_3_scores.join(", ")}</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl">
+            <div class="text-slate-400">1X2 Fair Odds</div>
+            <div class="text-slate-200 mt-1 font-mono">Home: <strong>${m["Home"].fair}</strong> (${m["Home"].prob}%)</div>
+            <div class="text-slate-200 font-mono">Draw: <strong>${m["Draw"].fair}</strong> (${m["Draw"].prob}%)</div>
+            <div class="text-slate-200 font-mono">Away: <strong>${m["Away"].fair}</strong> (${m["Away"].prob}%)</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl">
+            <div class="text-slate-400">Draw No Bet (DNB)</div>
+            <div class="text-slate-200 mt-1 font-mono">Home DNB: <strong>${m["Home DNB"].fair}</strong> (${m["Home DNB"].prob}%)</div>
+            <div class="text-slate-200 font-mono">Away DNB: <strong>${m["Away DNB"].fair}</strong> (${m["Away DNB"].prob}%)</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl">
+            <div class="text-slate-400">Goals (2.5 Line)</div>
+            <div class="text-slate-200 mt-1 font-mono">Over 2.5: <strong>${m["Over 2.5"].fair}</strong> (${m["Over 2.5"].prob}%)</div>
+            <div class="text-slate-200 font-mono">Under 2.5: <strong>${m["Under 2.5"].fair}</strong> (${m["Under 2.5"].prob}%)</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl">
+            <div class="text-slate-400">Both Teams Score</div>
+            <div class="text-slate-200 mt-1 font-mono">BTTS Yes: <strong>${m["BTTS Yes"].fair}</strong> (${m["BTTS Yes"].prob}%)</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function runBacktest() {
+      const btn = document.getElementById("bt-btn");
+      const panel = document.getElementById("bt-panel");
+      const stats = document.getElementById("bt-stats");
+      const orig = btn.textContent;
+      btn.textContent = "Testing...";
+      btn.disabled = true;
+
+      const res = await fetch(`/api/backtest?league=${ACTIVE_LEAGUE}`);
+      const data = await res.json();
+      panel.classList.remove("hidden");
+
+      if (data.error) {
+        stats.innerHTML = `<div class="col-span-5 text-amber-300 text-sm">${data.error}</div>`;
+      } else {
+        document.getElementById("bt-title").textContent =
+          `Walk-Forward Historical Backtest: ${data.league_name} (${data.half_life_days}d Decay, +${data.min_ev_pct}% Min EV)`;
+        stats.innerHTML = `
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl"><div class="text-xs text-slate-400">Simulated Bets</div><div class="text-xl font-mono font-bold mt-0.5">${data.total_bets}</div></div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl"><div class="text-xs text-slate-400">Win Rate</div><div class="text-xl font-mono font-bold mt-0.5">${data.win_rate}%</div></div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl"><div class="text-xs text-slate-400">Net Profit</div><div class="text-xl font-mono font-bold mt-0.5 ${data.net_kes >= 0 ? 'text-emerald-400' : 'text-rose-400'}">KES ${data.net_kes > 0 ? '+' : ''}${data.net_kes}</div></div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl"><div class="text-xs text-slate-400">Yield (ROI)</div><div class="text-xl font-mono font-bold mt-0.5 ${data.roi_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${data.roi_pct > 0 ? '+' : ''}${data.roi_pct}%</div></div>
+          <div class="bg-slate-950 border border-slate-800/80 p-3 rounded-xl"><div class="text-xs text-slate-400">Avg CLV</div><div class="text-xl font-mono font-bold text-indigo-400 mt-0.5">${data.avg_clv_pct > 0 ? '+' : ''}${data.avg_clv_pct}%</div></div>
+        `;
+      }
+      btn.textContent = orig;
+      btn.disabled = false;
+    }
+  </script>
+</body>
+</html>
